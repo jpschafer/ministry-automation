@@ -1,6 +1,7 @@
 #!/bin/zsh
-# Run daily by launchd. If the Facebook user token is missing, invalid, or expires
-# within RENEW_DAYS, opens renew.command in Terminal. Otherwise does nothing.
+# Run daily by launchd. First pushes a renewed token that's still waiting to
+# reach the server. Then, if the Facebook user token is missing, invalid, or
+# expires within RENEW_DAYS, opens renew.command in Terminal.
 # Facebook's own expiry date decides, so sleep, reboots and missed days don't matter.
 
 set -uo pipefail
@@ -8,6 +9,12 @@ DIR=${0:A:h}
 source "$DIR/lib.sh"
 
 log() { print -r -- "$(date '+%F %T') $*" }
+
+push_pending
+case $? in
+  0) log "pushed the renewed token to $SEXTON_SSH"; notify "Sexton has the new Facebook token." ;;
+  2) log "renewed token still waiting: $SEXTON_SSH not reachable" ;;
+esac
 
 app_id=$(kc_get app_id)
 app_secret=$(kc_get app_secret)

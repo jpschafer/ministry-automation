@@ -1,7 +1,9 @@
 #!/bin/zsh
 # Interactive Facebook user token renewal. Opened in Terminal by check.sh, or
 # double-click / run it by hand. Opens Graph API Explorer, exchanges the token you
-# paste for a ~60 day one, saves it to Keychain and copies it to the clipboard.
+# paste for a long-lived one, saves it to Keychain and pushes it to the Sexton
+# container on Unraid. Away from the server's network, the push waits in Keychain
+# and the next daily check sends it.
 
 set -uo pipefail
 DIR=${0:A:h}
@@ -59,25 +61,25 @@ for s in ${(s:,:)SCOPES}; do
   [[ ,$scopes, == *,$s,* ]] || missing+=$s
 done
 
+if (( ${#missing} )); then
+  print "The new token is missing permissions: ${(j:, :)missing}"
+  print "Nothing was saved. Run this again and tick all of: ${SCOPES//,/, }"
+  finish 1
+fi
+
 kc_set user_token "$token"
-print -rn -- "$token" | pbcopy
-print "New user token saved to Keychain and copied to the clipboard."
+kc_set pending_push 1
+print "New user token saved to Keychain."
 if (( ${expires:-0} > 0 )); then
   print "It expires $(date -r $expires +%F); you'll be prompted again $RENEW_DAYS days before."
 fi
 
-print "\nNext: Unraid > Docker > sexton > Edit > \"FB user token\" > paste > Apply."
-
-print "\nPage tokens (only needed if a Page stops working; they don't expire):"
-graph_get me/accounts fields=id,name,access_token "access_token=$token" | /usr/bin/python3 -c '
-import json, sys
-for p in (json.load(sys.stdin).get("data") or []):
-    print("  %s (page id %s): %s" % (p.get("name"), p.get("id"), p.get("access_token")))
-'
-
-if (( ${#missing} )); then
-  print "\nWARNING: the token is missing permissions: ${(j:, :)missing}"
-  print "Profile or Page streaming may fail. Generate again with all permissions ticked."
-  finish 1
+print "\nUpdating the Sexton container on $SEXTON_SSH..."
+if push_pending; then
+  print "Done: Sexton restarted with the new token."
+else
+  print "Couldn't reach it (not on the home network, or ssh needs a password)."
+  print "It's saved; the daily check will push it the next time the server is reachable."
+  print "Or run push.command once you're home."
 fi
 finish 0

@@ -228,14 +228,24 @@ login for every new one. Page tokens don't expire.
 `macos/` holds a launchd agent that checks the token every day at 9:00 (and at
 login). When Facebook reports it expires within 10 days, or it's invalid, you get a
 notification, and Terminal opens `renew.command`, which opens Graph API Explorer,
-exchanges the token you paste, saves it to the Keychain, and copies it to the
-clipboard for pasting into the Unraid template.
+exchanges the token you paste, saves it to the Keychain, and pushes it to the
+Unraid container: it sets only `FB_TOKEN_USER` in the container's template (one
+backup, `my-sexton.xml.bak-token`) and recreates the container, as Edit > Apply
+would. Away from home, the new token waits in the Keychain and the next daily check
+that can reach the server pushes it (with a notification).
+
+This needs key-based ssh from the Mac to the server (`ssh root@192.168.1.10` with
+no password prompt). Set `SEXTON_SSH` if the address differs.
 
 ```sh
 sexton/macos/install.sh              # install; runs a first check right away
 sexton/macos/renew.command           # renew by hand at any time
+sexton/macos/push.command            # push the Keychain token to the server now
 sexton/macos/install.sh --uninstall  # remove
 ```
+
+A password change (or Facebook security reset) invalidates the user token at
+once, regardless of its expiry date; the next daily check catches it.
 
 The app ID, app secret and current token live in the login Keychain under the
 service `sexton-facebook`. Log: `~/Library/Logs/sexton-fb-token.log`.
