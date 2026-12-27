@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import pathlib
 
 import pytest
@@ -32,6 +33,19 @@ def test_example_config_loads(env):  # pylint: disable=unused-argument
     assert config.youtube.client_id == "value-of-YT_CLIENT_ID"
     assert config.title_format.startswith("{title} – {day}")
     assert config.poll_seconds == 30
+
+
+def test_profile_defaults_to_friends_and_pages_send_no_privacy(env):  # pylint: disable=unused-argument
+    dests = [d for i in load_config(EXAMPLE).inputs for d in i.destinations if d.platform == "facebook"]
+    assert {json.dumps(d.privacy) for d in dests if d.target == "me"} == {'{"value": "ALL_FRIENDS"}'}
+    assert {d.privacy for d in dests if d.target != "me"} == {None}
+
+
+def test_profile_privacy_can_be_overridden(env, tmp_path):  # pylint: disable=unused-argument
+    text = BASE.replace("yt: {platform: youtube, token_env: YT_REFRESH_TOKEN%s}",
+                        "me: {target: me, token_env: FB_TOKEN_USER, privacy: {value: SELF}}")
+    [dest] = load_config(write(tmp_path, text)).inputs[0].destinations
+    assert dest.privacy == {"value": "SELF"}
 
 
 BASE = """

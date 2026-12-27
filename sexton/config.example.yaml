@@ -38,7 +38,9 @@ inputs:
       profile:
         target: me
         token_env: FB_TOKEN_USER
-        # Optional Graph privacy object. {"value": "SELF"} is handy for a test run.
+        # Optional Graph privacy object; a profile defaults to {"value": "ALL_FRIENDS"}.
+        # {"value": "SELF"} is handy for a test run. Facebook caps this at the audience
+        # chosen for the app under Settings > Apps and Websites.
         # privacy: {"value": "EVERYONE"}
       youtube:
         platform: youtube

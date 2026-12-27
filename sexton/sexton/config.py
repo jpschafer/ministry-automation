@@ -13,6 +13,7 @@ import yaml
 NAME_RE = re.compile(r"[a-z0-9_-]+")
 PLATFORMS = ("facebook", "youtube")
 YOUTUBE_PRIVACY = ("public", "unlisted", "private")
+PROFILE_PRIVACY = {"value": "ALL_FRIENDS"}
 # How new videos are titled. Fields: {title} (the input's), {day} (lectionary day,
 # e.g. "Proper 7"), {year} ("Year A"), {date} (a datetime; strftime after the colon).
 # Must be "{title}" or start with "{title} – ": that prefix is how Sexton
@@ -114,7 +115,10 @@ def _load_destination(input_name, dest_name, raw):
         if "target" not in raw:
             raise ConfigError(f"{where} needs target")
         target = str(raw["target"])
-        privacy = raw.get("privacy")
+        # A personal profile defaults to Friends; without a privacy value Facebook
+        # falls back to the audience chosen when the app was authorized. Pages are
+        # always public and take no privacy.
+        privacy = raw.get("privacy", PROFILE_PRIVACY if target == "me" else None)
     return Destination(
         name=dest_name,
         target=target,
